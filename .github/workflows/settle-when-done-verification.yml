@@ -2,31 +2,46 @@ name: Settle when done verification
 on:
   push:
     branches: [verify/settle-when-done]
+defaults:
+  run:
+    shell: bash
 permissions:
   contents: read
 jobs:
-  screenshots:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       RAYON_NUM_THREADS: "2"
-      CARGO_BUILD_JOBS: "2"
-      NODE_OPTIONS: --max-old-space-size=4096
-      T3CODE_BUNDLED_DEV: "0"
-      T3CODE_WEB_SOURCEMAP: "0"
-      CAPTURE_SHA: "1c54053701ab24a4de132c026ae6d48d72b4d9f8"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 1c54053701ab24a4de132c026ae6d48d72b4d9f8
+          ref: 78586d80178d040aac983837d4437d78e901f816
+          fetch-depth: 0
       - uses: ./.github/actions/setup-ci-deps
       - run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
-      - name: Capture desktop and phone-sized web
+      - run: |
+          set -o pipefail
+          vp run check:changed 0fbd32628b41 --concurrency 1 --timeout 600 2>&1 | tee verification-checks.log
+      - name: Direct server typecheck
+        if: always()
         run: |
-          echo 'aW1wb3J0IHsgc3Bhd24gfSBmcm9tICdub2RlOmNoaWxkX3Byb2Nlc3MnOwppbXBvcnQgeyBta2RpciwgcmVhZEZpbGUsIHdyaXRlRmlsZSB9IGZyb20gJ25vZGU6ZnMvcHJvbWlzZXMnOwppbXBvcnQgeyBjaHJvbWl1bSB9IGZyb20gJy4uLy4uL2FwcHMvd2ViL25vZGVfbW9kdWxlcy9wbGF5d3JpZ2h0L2luZGV4Lm1qcyc7CmltcG9ydCB7IG1ha2VTdGF0ZSB9IGZyb20gJy4vdDMudHMnOwpjb25zdCBob21lPScvdG1wL3QzLXVpLWNhcHR1cmUnLCBvcmlnaW49J2h0dHA6Ly8xMjcuMC4wLjE6MTU5NzMnOwphd2FpdCBta2RpcigndWktY2FwdHVyZXMnLHtyZWN1cnNpdmU6dHJ1ZX0pOwpjb25zdCBjaGlsZD1zcGF3bihwcm9jZXNzLmV4ZWNQYXRoLFsnc2NyaXB0cy9zY2VuYXJpb3Mvc3RhcnQtYXBwLnRzJywnd2ViJyxob21lLCcxMjcuMC4wLjEnLCcxNTk3MyddLHtzdGRpbzpbJ2lnbm9yZScsJ3BpcGUnLCdwaXBlJ10sZW52OnByb2Nlc3MuZW52fSk7CmNvbnN0IGxvZz1hd2FpdCBpbXBvcnQoJ25vZGU6ZnMnKS50aGVuKGZzPT5mcy5jcmVhdGVXcml0ZVN0cmVhbSgndWktY2FwdHVyZXMvYXBwLmxvZycpKTsKY2hpbGQuc3Rkb3V0LnBpcGUobG9nKTsgY2hpbGQuc3RkZXJyLnBpcGUobG9nKTsKbGV0IGJyb3dzZXI7CnRyeSB7CiAgbGV0IGVudmlyb25tZW50OwogIGZvcihsZXQgaT0wO2k8MTgwO2krKykgeyB0cnkgeyBjb25zdCByPWF3YWl0IGZldGNoKG9yaWdpbisnLy53ZWxsLWtub3duL3QzL2Vudmlyb25tZW50Jyk7IGlmKHIub2spe2Vudmlyb25tZW50PWF3YWl0IHIuanNvbigpO2JyZWFrO30gfWNhdGNoe30gYXdhaXQgbmV3IFByb21pc2Uocj0+c2V0VGltZW91dChyLDEwMDApKTsgfQogIGlmKCFlbnZpcm9ubWVudCl0aHJvdyBuZXcgRXJyb3IoJ1NlcnZlciBkaWQgbm90IHN0YXJ0Jyk7CiAgY29uc3QgZmlsZT1ob21lKycvdXNlcmRhdGEvc2V0dGluZ3MuanNvbic7CiAgY29uc3Qgc2V0dGluZ3M9SlNPTi5wYXJzZShhd2FpdCByZWFkRmlsZShmaWxlLCd1dGY4JykpOwogIGF3YWl0IHdyaXRlRmlsZShmaWxlLEpTT04uc3RyaW5naWZ5KHsuLi5zZXR0aW5ncyxkZWZhdWx0UnVudGltZU1vZGU6J2FwcHJvdmFsLXJlcXVpcmVkJ30pKTsKICBjb25zdCB7c3RhdGV9PW1ha2VTdGF0ZShob21lKTsKICBjb25zdCBwcm9qZWN0PWF3YWl0IHN0YXRlLnByb2plY3QoJ1dlYnNpdGUgcmVmcmVzaCcpOwogIGNvbnN0IHRocmVhZD1hd2FpdCBzdGF0ZS50aHJlYWQoe3Byb2plY3QsdGl0bGU6J1VwZGF0ZSB0aGUgbGFuZGluZyBwYWdlJyxtZXNzYWdlczpbJ0NoYW5nZSB0aGUgZmlsZSddLG1vZGVsOidhcHByb3ZhbCd9KTsKICBicm93c2VyPWF3YWl0IGNocm9taXVtLmxhdW5jaCh7aGVhZGxlc3M6dHJ1ZX0pOwogIGNvbnN0IGNvbnRleHQ9YXdhaXQgYnJvd3Nlci5uZXdDb250ZXh0KHt2aWV3cG9ydDp7d2lkdGg6MTQ0MCxoZWlnaHQ6OTAwfSxkZXZpY2VTY2FsZUZhY3RvcjoxLGNvbG9yU2NoZW1lOidkYXJrJ30pOwogIGNvbnN0IGF1dGg9YXdhaXQgY29udGV4dC5yZXF1ZXN0LnBvc3Qob3JpZ2luKycvYXBpL2F1dGgvYnJvd3Nlci1zZXNzaW9uJyx7aGVhZGVyczp7T3JpZ2luOm9yaWdpbn0sZGF0YTp7Y3JlZGVudGlhbDooYXdhaXQgcmVhZEZpbGUoaG9tZSsnL2Jyb3dzZXItZGV2LXRva2VuJywndXRmOCcpKS50cmltKCl9fSk7CiAgaWYoIWF1dGgub2soKSl0aHJvdyBuZXcgRXJyb3IoJ0NhcHR1cmUgYXV0aGVudGljYXRpb24gZmFpbGVkOiAnK2F1dGguc3RhdHVzKCkpOwogIGNvbnN0IHBhZ2U9YXdhaXQgY29udGV4dC5uZXdQYWdlKCk7cGFnZS5zZXREZWZhdWx0VGltZW91dCgxMjAwMDApOwogIGF3YWl0IHBhZ2UuZ290byhvcmlnaW4rJy8nK2Vudmlyb25tZW50LmVudmlyb25tZW50SWQrJy8nK2VuY29kZVVSSUNvbXBvbmVudCh0aHJlYWQudGhyZWFkSWQpKTsKICBjb25zdCByb3c9cGFnZS5nZXRCeVJvbGUoJ2J1dHRvbicse25hbWU6L15VcGRhdGUgdGhlIGxhbmRpbmcgcGFnZSg/Oix8JCkvfSk7CiAgY29uc3QgYXBwcm92ZT1wYWdlLmdldEJ5Um9sZSgnYnV0dG9uJyx7bmFtZTonQXBwcm92ZScsZXhhY3Q6dHJ1ZX0pOwogIGNvbnN0IHBlbmRpbmc9cGFnZS5sb2NhdG9yKCdbZGF0YS10aHJlYWQtaXRlbV0gW3JvbGU9ImltZyJdW2FyaWEtbGFiZWw9IlNldHRsZSB3aGVuIGRvbmUiXScpOwogIGNvbnN0IHNob3Q9YXN5bmMobmFtZSk9Pnthd2FpdCBwYWdlLndhaXRGb3JUaW1lb3V0KDY1MCk7YXdhaXQgcGFnZS5zY3JlZW5zaG90KHtwYXRoOid1aS1jYXB0dXJlcy8nK25hbWUrJy5wbmcnfSk7Y29uc29sZS5sb2coJ0NhcHR1cmVkICcrbmFtZSk7fTsKICBhd2FpdCBhcHByb3ZlLndhaXRGb3Ioe3N0YXRlOid2aXNpYmxlJ30pOwogIGF3YWl0IHJvdy5jbGljayh7YnV0dG9uOidyaWdodCd9KTthd2FpdCBwYWdlLmdldEJ5Um9sZSgnbWVudWl0ZW0nLHtuYW1lOidTZXR0bGUgd2hlbiBkb25lJyxleGFjdDp0cnVlfSkud2FpdEZvcigpOwogIGF3YWl0IHNob3QoJ2Rlc2t0b3AtcmVxdWVzdC1tZW51Jyk7CiAgYXdhaXQgcGFnZS5nZXRCeVJvbGUoJ21lbnVpdGVtJyx7bmFtZTonU2V0dGxlIHdoZW4gZG9uZScsZXhhY3Q6dHJ1ZX0pLmNsaWNrKCk7CiAgYXdhaXQgcGVuZGluZy53YWl0Rm9yKHtzdGF0ZTondmlzaWJsZSd9KTthd2FpdCByb3cuaG92ZXIoKTthd2FpdCBzaG90KCdkZXNrdG9wLXBlbmRpbmcnKTsKICBhd2FpdCByb3cuY2xpY2soe2J1dHRvbjoncmlnaHQnfSk7YXdhaXQgcGFnZS5nZXRCeVJvbGUoJ21lbnVpdGVtJyx7bmFtZTonQ2FuY2VsIHNldHRsZSB3aGVuIGRvbmUnLGV4YWN0OnRydWV9KS53YWl0Rm9yKCk7YXdhaXQgc2hvdCgnZGVza3RvcC1jYW5jZWwtbWVudScpO2F3YWl0IHBhZ2Uua2V5Ym9hcmQucHJlc3MoJ0VzY2FwZScpOwogIGF3YWl0IHBhZ2Uuc2V0Vmlld3BvcnRTaXplKHt3aWR0aDozOTAsaGVpZ2h0Ojg0NH0pOwogIGlmKCFhd2FpdCByb3cuaXNWaXNpYmxlKCkpYXdhaXQgcGFnZS5sb2NhdG9yKCdidXR0b25bYXJpYS1sYWJlbD0iVG9nZ2xlIG1haW4gc2lkZWJhciJdOnZpc2libGUnKS5maXJzdCgpLmNsaWNrKCk7CiAgYXdhaXQgcGVuZGluZy53YWl0Rm9yKHtzdGF0ZTondmlzaWJsZSd9KTthd2FpdCBzaG90KCdwaG9uZS13ZWItcGVuZGluZycpOwogIGF3YWl0IHJvdy5jbGljayh7YnV0dG9uOidyaWdodCd9KTthd2FpdCBwYWdlLmdldEJ5Um9sZSgnbWVudWl0ZW0nLHtuYW1lOidDYW5jZWwgc2V0dGxlIHdoZW4gZG9uZScsZXhhY3Q6dHJ1ZX0pLndhaXRGb3IoKTthd2FpdCBzaG90KCdwaG9uZS13ZWItY2FuY2VsLW1lbnUnKTsKICBhd2FpdCBwYWdlLmdldEJ5Um9sZSgnbWVudWl0ZW0nLHtuYW1lOidDYW5jZWwgc2V0dGxlIHdoZW4gZG9uZScsZXhhY3Q6dHJ1ZX0pLmNsaWNrKCk7CiAgYXdhaXQgcGVuZGluZy53YWl0Rm9yKHtzdGF0ZTonaGlkZGVuJ30pO2F3YWl0IHJvdy5jbGljayh7YnV0dG9uOidyaWdodCd9KTthd2FpdCBwYWdlLmdldEJ5Um9sZSgnbWVudWl0ZW0nLHtuYW1lOidTZXR0bGUgd2hlbiBkb25lJyxleGFjdDp0cnVlfSkud2FpdEZvcigpO2F3YWl0IHNob3QoJ3Bob25lLXdlYi1yZXF1ZXN0LW1lbnUnKTsKICBhd2FpdCBwYWdlLmdldEJ5Um9sZSgnbWVudWl0ZW0nLHtuYW1lOidTZXR0bGUgd2hlbiBkb25lJyxleGFjdDp0cnVlfSkuY2xpY2soKTthd2FpdCBwZW5kaW5nLndhaXRGb3Ioe3N0YXRlOid2aXNpYmxlJ30pOwogIGF3YWl0IHBhZ2UubG9jYXRvcignYnV0dG9uW2FyaWEtbGFiZWw9IlRvZ2dsZSBtYWluIHNpZGViYXIiXTp2aXNpYmxlJykuZmlyc3QoKS5jbGljaygpOwogIGF3YWl0IGFwcHJvdmUuY2xpY2soKTsKICBhd2FpdCBhcHByb3ZlLndhaXRGb3Ioe3N0YXRlOidoaWRkZW4nfSk7CiAgYXdhaXQgcGFnZS5nZXRCeVRleHQoL1NldHRsZWQuKmFnby8pLndhaXRGb3Ioe3N0YXRlOid2aXNpYmxlJ30pOwogIGF3YWl0IHNob3QoJ3Bob25lLXdlYi1jb21wbGV0ZWQtcmVzcG9uc2UnKTsKICBhd2FpdCBwYWdlLmxvY2F0b3IoJ2J1dHRvblthcmlhLWxhYmVsPSJUb2dnbGUgbWFpbiBzaWRlYmFyIl06dmlzaWJsZScpLmZpcnN0KCkuY2xpY2soKTthd2FpdCBwYWdlLndhaXRGb3JUaW1lb3V0KDY1MCk7YXdhaXQgc2hvdCgncGhvbmUtd2ViLXNldHRsZWQnKTsKICBhd2FpdCBwYWdlLnNldFZpZXdwb3J0U2l6ZSh7d2lkdGg6MTQ0MCxoZWlnaHQ6OTAwfSk7YXdhaXQgc2hvdCgnZGVza3RvcC1zZXR0bGVkJyk7CiAgYXdhaXQgd3JpdGVGaWxlKCd1aS1jYXB0dXJlcy9wcm9vZi5qc29uJyxKU09OLnN0cmluZ2lmeSh7aGVhZDpwcm9jZXNzLmVudi5DQVBUVVJFX1NIQSxkZXNrdG9wOnt3aWR0aDoxNDQwLGhlaWdodDo5MDB9LHBob25lV2ViOnt3aWR0aDozOTAsaGVpZ2h0Ojg0NH0sbmF0aXZlOmZhbHNlfSxudWxsLDIpKTsKfSBjYXRjaChlKSB7aWYoYnJvd3Nlcil7Zm9yKGNvbnN0IGMgb2YgYnJvd3Nlci5jb250ZXh0cygpKWZvcihjb25zdCBwIG9mIGMucGFnZXMoKSlhd2FpdCBwLnNjcmVlbnNob3Qoe3BhdGg6J3VpLWNhcHR1cmVzL2Vycm9yLnBuZyd9KS5jYXRjaCgoKT0+e30pO310aHJvdyBlO30KZmluYWxseSB7YXdhaXQgYnJvd3Nlcj8uY2xvc2UoKTtjaGlsZC5raWxsKCdTSUdURVJNJyk7fQo=' | base64 -d > scripts/scenarios/capture-ui.ts
-          node scripts/scenarios/capture-ui.ts
+          set +e
+          (cd apps/server && ../../node_modules/.bin/effect-tsgo tsrs --noEmit --pretty false) > direct-server-typecheck.log 2>&1
+          result=$?
+          echo "direct server typecheck exited $result"
+          tail -150 direct-server-typecheck.log
+          exit "$result"
+      - name: Typecheck diagnostics
+        if: always()
+        run: |
+          vp run --last-details || true
+          free -h
+          sudo dmesg | grep -Ei 'out of memory|killed process' || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: settle-ui-screenshots
-          path: ui-captures
+          name: settle-when-done-checks
+          path: |
+            verification-checks.log
+            direct-server-typecheck.log
